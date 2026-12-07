@@ -1,0 +1,16 @@
+{
+  "$comment": "Single source of truth for every name in the UI. Run `node scripts/sync-shared.mjs` after editing; it regenerates apps/*/src/shared/brand.ts. Names here are neutral WORKING names until one from docs/naming.md is chosen.",
+  "umbrella": {
+    "name": "PaaS",
+    "long": "Perps as a Service",
+    "tagline": "Tools for perp traders and points farmers. Your keys stay with you."
+  },
+  "products": {
+    "landing": { "name": "PaaS", "short": "Home", "port": 3000, "urlEnv": "LANDING_URL" },
+    "directory": { "name": "PaaS Directory", "short": "Directory", "port": 3001, "urlEnv": "DIRECTORY_URL", "blurb": "Every perp DEX, its fees, funding clock, points season and token status in one table. Free." },
+    "arb": { "name": "PaaS Arb", "short": "Arb", "port": 3002, "urlEnv": "ARB_URL", "blurb": "Funding and price-spread scanner that compares every venue per hour, after fees and slippage." },
+    "mm": { "name": "PaaS MM", "short": "MM", "port": 3003, "urlEnv": "MM_URL", "blurb": "Plan two-sided quoting for points volume, paper-trade it, and track points against what it cost." }
+  },
+  "owner": { "handle": "Hustler", "jurisdiction": "Ontario, Canada" },
+  "contact": { "email": "hello@example.com", "x": "https://x.com/PLACEHOLDER" }
+}
