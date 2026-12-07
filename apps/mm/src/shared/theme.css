@@ -1,0 +1,62 @@
+/* Shared identity for all four apps. Imported by each app's globals.css after tailwindcss. */
+@theme {
+  --color-paper: #eef1f5;   /* cool chart paper */
+  --color-raised: #f9fafc;  /* panels */
+  --color-ink: #16233a;     /* text, rules at full strength */
+  --color-muted: #56657c;
+  --color-rule: #c9d2df;
+  --color-ultra: #3341d6;   /* actions, links */
+  --color-ultra-ink: #2531b0;
+  --color-paid: #0e7c72;    /* you get paid / positive carry */
+  --color-pay: #b4235a;     /* you pay / cost */
+  --color-marker: #f7e36b;  /* highlighter: points mode, demo badge */
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html { background: var(--color-paper); color: var(--color-ink); }
+body { font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+.num, table { font-variant-numeric: tabular-nums; }
+.display { font-family: var(--font-display); font-variation-settings: "wdth" 82, "opsz" 72; letter-spacing: -0.02em; line-height: 1.02; }
+.measure { max-width: 68ch; }
+
+:focus-visible { outline: 2px solid var(--color-ultra); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+a.link { color: var(--color-ultra); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a.link:hover { color: var(--color-ultra-ink); }
+
+.panel { background: var(--color-raised); border: 1px solid var(--color-rule); border-radius: 12px; }
+.inset { background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: 8px; }
+
+.btn { display: inline-flex; align-items: center; gap: .5rem; background: var(--color-ultra); color: #fff; font-weight: 600; padding: .55rem 1rem; border-radius: 6px; border: 1px solid var(--color-ultra); }
+.btn:hover { background: var(--color-ultra-ink); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn-quiet { display: inline-flex; align-items: center; gap: .5rem; background: transparent; color: var(--color-ink); font-weight: 500; padding: .5rem .9rem; border-radius: 6px; border: 1px solid var(--color-rule); }
+.btn-quiet:hover { border-color: var(--color-ink); }
+.btn-quiet[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+
+.field { width: 100%; background: #fff; border: 1px solid var(--color-rule); border-radius: 6px; padding: .45rem .6rem; font: inherit; color: inherit; }
+.field:focus { border-color: var(--color-ultra); outline: none; box-shadow: 0 0 0 3px rgb(51 65 214 / .18); }
+label.lbl { display: block; font-size: 13px; color: var(--color-muted); margin-bottom: .25rem; }
+
+.pill { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .1rem .55rem; font-size: 12.5px; font-weight: 500; border: 1px solid var(--color-rule); background: #fff; white-space: nowrap; }
+.pill-marker { background: var(--color-marker); border-color: #d9c33f; color: var(--color-ink); }
+.pill-paid { color: var(--color-paid); border-color: color-mix(in srgb, var(--color-paid) 40%, white); }
+.pill-pay { color: var(--color-pay); border-color: color-mix(in srgb, var(--color-pay) 40%, white); }
+.pill-ink { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.tbl th { text-align: left; font-weight: 500; color: var(--color-muted); font-size: 13px; padding: .55rem .7rem; border-bottom: 1.5px solid var(--color-ink); white-space: nowrap; position: sticky; top: 0; background: var(--color-raised); }
+.tbl td { padding: .55rem .7rem; border-bottom: 1px solid var(--color-rule); vertical-align: top; }
+.tbl tr:hover td { background: #f1f4f9; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.marked td { background: color-mix(in srgb, var(--color-marker) 45%, white); }
+.paid { color: var(--color-paid); }
+.pay { color: var(--color-pay); }
+.muted { color: var(--color-muted); }
+
+/* the hour ruler: 24 ticks, the shared signature across all apps */
+.ruler { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; align-items: end; }
+.ruler > span { display: block; background: var(--color-ink); border-radius: 1px; transition: height .35s cubic-bezier(.2,.7,.2,1), background-color .35s; }
+.ruler-scale { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); font-size: 10.5px; color: var(--color-muted); }
