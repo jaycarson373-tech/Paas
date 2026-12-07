@@ -102,14 +102,17 @@ const lighter: Adapter = {
   async fetchMarkets() {
     const [fr, det] = await Promise.all([
       getJson<{ funding_rates: { market_id: number; exchange: string; rate: string | number }[] }>(`${LIG}/funding-rates`),
-      getJson<{ order_book_details: { market_id: number; symbol: string; last_trade_price: string | number; open_interest: string | number; daily_quote_token_volume: string | number }[] }>(`${LIG}/orderBookDetails`),
+      getJson<{ order_book_details: { market_id: number; symbol: string; mark_price?: string | number; last_trade_price: string | number; open_interest: string | number; daily_quote_token_volume: string | number; status?: string; is_frozen?: boolean }[] }>(`${LIG}/orderBookDetails`),
     ]);
     if (!Array.isArray(det?.order_book_details)) throw new Error("lighter: unexpected orderBookDetails shape");
-    const rates = new Map((fr.funding_rates ?? []).filter((r) => r.exchange === "lighter").map((r) => [r.market_id, n(r.rate)]));
+    // VERIFIED 2026-12-07 against live data: /funding-rates reports every exchange's rate normalized to 8 HOURS
+    // (its hyperliquid row read 0.0001 while Hyperliquid's own hourly funding was 0.0000125). Lighter settles hourly,
+    // so divide by 8 to get the per-hour rate.
+    const rates = new Map((fr.funding_rates ?? []).filter((r) => r.exchange === "lighter").map((r) => [r.market_id, n(r.rate) / 8]));
     const ts = Date.now();
     return det.order_book_details.map((d) => {
       lighterIds.set(d.symbol, d.market_id);
-      const px = n(d.last_trade_price);
+      const px = Number.isFinite(n(d.mark_price)) ? n(d.mark_price) : n(d.last_trade_price);
       return { venue: "lighter", symbol: normalizeSymbol(d.symbol).symbol, markPx: px, fundingHourly: rates.get(d.market_id) ?? NaN, fundingIntervalHours: 1, openInterestUsd: n(d.open_interest) * px, volume24hUsd: n(d.daily_quote_token_volume), ts };
     });
   },
@@ -127,13 +130,13 @@ const EXT = "https://api.starknet.extended.exchange/api/v1";
 const extended: Adapter = {
   id: "extended",
   async fetchMarkets() {
-    const r = await getJson<{ status: string; data: { name: string; active?: boolean; marketStats: { markPrice: string; bidPrice?: string; askPrice?: string; fundingRate: string; openInterest?: string; dailyVolume?: string; nextFundingRate?: number } }[] }>(`${EXT}/info/markets`);
+    const r = await getJson<{ status: string; data: { name: string; active?: boolean; isOffHours?: boolean; marketStats: { markPrice: string; bidPrice?: string; askPrice?: string; fundingRate: string; openInterest?: string; dailyVolume?: string; nextFundingRate?: number } }[] }>(`${EXT}/info/markets`);
     if (!Array.isArray(r?.data)) throw new Error("extended: unexpected markets shape");
     const ts = Date.now();
     return r.data.filter((m) => m.active !== false && m.marketStats).map((m) => {
       const { symbol, scale } = normalizeSymbol(m.name);
       const s = m.marketStats;
-      return { venue: "extended", symbol, markPx: n(s.markPrice) / scale, bidPx: n(s.bidPrice) / scale, askPx: n(s.askPrice) / scale, fundingHourly: n(s.fundingRate), fundingIntervalHours: 1, openInterestUsd: n(s.openInterest), volume24hUsd: n(s.dailyVolume), nextFundingTs: s.nextFundingRate, ts };
+      return { venue: "extended", symbol, markPx: n(s.markPrice) / scale, bidPx: n(s.bidPrice) / scale, askPx: n(s.askPrice) / scale, fundingHourly: n(s.fundingRate), fundingIntervalHours: 1, openInterestUsd: n(s.openInterest), volume24hUsd: n(s.dailyVolume), nextFundingTs: s.nextFundingRate, marketOpen: m.isOffHours === true ? false : undefined, ts };
     });
   },
 };
@@ -143,13 +146,13 @@ const PDX = "https://api.prod.paradex.trade/v1";
 const paradex: Adapter = {
   id: "paradex",
   async fetchMarkets() {
-    const r = await getJson<{ results: { symbol: string; mark_price: string; bid?: string; ask?: string; funding_rate: string; open_interest?: string; volume_24h?: string }[] }>(`${PDX}/markets/summary?market=ALL`);
+    const r = await getJson<{ results: { symbol: string; mark_price: string; bid?: string; ask?: string; funding_rate: string; funding_interval_minutes?: number; open_interest?: string; volume_24h?: string }[] }>(`${PDX}/markets/summary?market=ALL`);
     if (!Array.isArray(r?.results)) throw new Error("paradex: unexpected summary shape");
     const ts = Date.now();
     return r.results.filter((m) => m.symbol.endsWith("-PERP")).map((m) => {
       const { symbol, scale } = normalizeSymbol(m.symbol);
       const mark = n(m.mark_price) / scale;
-      return { venue: "paradex", symbol, markPx: mark, bidPx: n(m.bid) / scale, askPx: n(m.ask) / scale, fundingHourly: n(m.funding_rate) / 8, fundingIntervalHours: 8, openInterestUsd: n(m.open_interest) * mark * scale, volume24hUsd: n(m.volume_24h), ts };
+      return { venue: "paradex", symbol, markPx: mark, bidPx: n(m.bid) / scale, askPx: n(m.ask) / scale, fundingHourly: n(m.funding_rate) / ((m.funding_interval_minutes || 480) / 60), fundingIntervalHours: (m.funding_interval_minutes || 480) / 60, openInterestUsd: n(m.open_interest) * mark * scale, volume24hUsd: n(m.volume_24h), ts };
     });
   },
 };

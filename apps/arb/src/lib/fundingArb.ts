@@ -89,6 +89,7 @@ export function scanFundingArb(markets: MarketSnapshot[], cfg: ScanConfig): Fund
         const totalCost = feeCostFrac + execCostFrac;
 
         const flags: string[] = [];
+        if (hi.marketOpen === false || lo.marketOpen === false) flags.push("market closed (off-hours)");
         if (r24 !== undefined && r24 < spreadHourly * 0.5) flags.push("snapshot spike: 24h realized is much lower");
         if ((ch && !ch.fillable) || (cl && !cl.fillable)) flags.push("thin book at this size");
         if (hi.fundingIntervalHours !== lo.fundingIntervalHours) flags.push(`mixed clocks ${hi.fundingIntervalHours}h / ${lo.fundingIntervalHours}h`);
@@ -98,7 +99,7 @@ export function scanFundingArb(markets: MarketSnapshot[], cfg: ScanConfig): Fund
         const pointsEligible = !!cfg.farmVenue && (hi.venue === cfg.farmVenue || lo.venue === cfg.farmVenue);
         const netApr = (rankHourly * cfg.holdHours - totalCost) * (HOURS_PER_YEAR / cfg.holdHours);
         const basisBps = ((hi.markPx - lo.markPx) / lo.markPx) * 1e4;
-        const fillable = !flags.includes("thin book at this size");
+        const fillable = !flags.includes("thin book at this size") && !flags.includes("market closed (off-hours)");
         out.push({
           id: `${symbol}:${hi.venue}:${lo.venue}`,
           symbol,

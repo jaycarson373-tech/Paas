@@ -10,6 +10,8 @@ export interface MarketSnapshot {
   nextFundingTs?: number;
   openInterestUsd?: number;
   volume24hUsd?: number;
+  /** false for stock/RWA perps outside market hours. */
+  marketOpen?: boolean;
   ts: number;
 }
 
