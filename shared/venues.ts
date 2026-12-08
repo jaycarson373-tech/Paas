@@ -201,7 +201,7 @@ export const VENUES: Venue[] = [
     fundingIntervalHours: 4,
     points: { status: "unclear", note: "Has run points seasons; confirm the current one." },
     token: { status: "unclear" },
-    llama: ["edgex"],
+    llama: ["edgex-v2", "edgex"],
     website: "https://pro.edgex.exchange",
     check: true,
     guide: {

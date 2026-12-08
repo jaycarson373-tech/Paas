@@ -31,7 +31,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
       <main className="mx-auto max-w-7xl px-4 sm:px-6 py-10">
         <PageTitle title="Perp DEX directory">
           Fees, funding clock, points season and token status for {VENUES.length} perpetual venues. Funding clock matters: a venue that settles every 8 hours quotes a rate
-          eight times larger than the same hourly rate elsewhere. Venue facts as of {VENUES_AS_OF}; volume and open interest {source === "live" ? "from DefiLlama" : "are demo numbers until live data is enabled"}.
+          eight times larger than the same hourly rate elsewhere. Venue facts as of {VENUES_AS_OF}; volume and open interest {source === "live" ? "from venue APIs and DefiLlama" : "are demo numbers until live data is enabled"}.
         </PageTitle>
         <SubNav current="/" />
 

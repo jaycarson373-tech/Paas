@@ -1,13 +1,17 @@
 /**
- * DefiLlama public API (no key), server-side only, cached 10 minutes. Falls back to labelled demo numbers.
- * Volume: /overview/derivatives. Open interest: /overview/open-interest (may not exist for every venue).
+ * Venue volume + OI, server-side only, cached 10 minutes. Falls back to labelled demo numbers.
+ * VERIFIED 2026-12-07: DefiLlama's /overview/derivatives (volume) now returns HTTP 402 (paid); /overview/open-interest is still free.
+ * So: open interest from DefiLlama; 24h volume summed from our own venue adapters (adapter venues only), with
+ * /overview/derivatives tried best-effort in case it comes back. Venues with neither show "–", never a demo number.
  */
 import { rng } from "@/shared/demo";
+import { loadFeeds } from "@/shared/feeds";
+import type { AdapterId } from "@/shared/venues";
 import { VENUES, type Venue } from "@/shared/venues";
 
 export interface VenueStats { volume24hUsd?: number; openInterestUsd?: number; source: "live" | "demo"; error?: string }
 
-interface Overview { protocols?: { name?: string; slug?: string; displayName?: string; total24h?: number | null }[] }
+export interface Overview { protocols?: { name?: string; slug?: string; displayName?: string; total24h?: number | null }[] }
 
 let cache: { at: number; value: Map<string, VenueStats> } | undefined;
 
@@ -23,9 +27,11 @@ async function overview(path: string): Promise<Overview> {
   }
 }
 
-function match(v: Venue, o: Overview): number | undefined {
+/** First slug with a number wins. DefiLlama renamed many slugs to "<name>-perps", so each key is also tried with that suffix. */
+export function match(v: Venue, o: Overview): number | undefined {
   const ps = o.protocols ?? [];
-  for (const key of v.llama) {
+  const keys = v.llama.flatMap((k) => (k.endsWith("-perps") ? [k] : [k, `${k}-perps`]));
+  for (const key of keys) {
     const hit = ps.find((p) => p.slug === key) ?? ps.find((p) => (p.name ?? p.displayName ?? "").toLowerCase().replace(/\s+/g, "-") === key);
     if (hit && typeof hit.total24h === "number") return hit.total24h;
   }
@@ -46,16 +52,31 @@ function demoStats(): Map<string, VenueStats> {
 export async function venueStats(live: boolean): Promise<Map<string, VenueStats>> {
   if (!live) return demoStats();
   if (cache && Date.now() - cache.at < 600_000) return cache.value;
-  try {
-    const [vol, oi] = await Promise.all([overview("overview/derivatives"), overview("overview/open-interest").catch(() => ({}) as Overview)]);
-    const out = new Map<string, VenueStats>();
-    for (const v of VENUES) out.set(v.id, { volume24hUsd: match(v, vol), openInterestUsd: match(v, oi), source: "live" });
-    cache = { at: Date.now(), value: out };
-    return out;
-  } catch (e) {
+  const errors: string[] = [];
+  const soft = <T,>(p: Promise<T>, fallback: T) => p.catch((e) => (errors.push(e instanceof Error ? e.message : String(e)), fallback));
+  const adapterVenues = VENUES.flatMap((v) => (v.adapter ? [v.adapter] : [])) as AdapterId[];
+  const [vol, oi, feeds] = await Promise.all([
+    soft(overview("overview/derivatives"), {} as Overview),
+    soft(overview("overview/open-interest"), {} as Overview),
+    loadFeeds(true, adapterVenues),
+  ]);
+  const feedVol = new Map<string, number>();
+  for (const f of feeds) {
+    if (f.source !== "live") continue;
+    const sum = f.markets.reduce((a, m) => a + (Number.isFinite(m.volume24hUsd) ? m.volume24hUsd! : 0), 0);
+    if (sum > 0) feedVol.set(f.venue, sum);
+  }
+  const out = new Map<string, VenueStats>();
+  for (const v of VENUES) {
+    const volume24hUsd = match(v, vol) ?? (v.adapter ? feedVol.get(v.adapter) : undefined);
+    out.set(v.id, { volume24hUsd, openInterestUsd: match(v, oi), source: "live" });
+  }
+  const anyLive = [...out.values()].some((s) => s.volume24hUsd !== undefined || s.openInterestUsd !== undefined);
+  if (!anyLive) {
     const d = demoStats();
-    const msg = e instanceof Error ? e.message : String(e);
-    for (const s of d.values()) s.error = msg;
+    for (const s of d.values()) s.error = errors.join("; ") || "no live volume or open interest";
     return d;
   }
+  cache = { at: Date.now(), value: out };
+  return out;
 }

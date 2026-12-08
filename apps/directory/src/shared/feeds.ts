@@ -5,7 +5,7 @@
  */
 import { ADAPTERS } from "./adapters";
 import { DEMO_VENUES, demoBook, demoFundingHistory, demoMarkets } from "./demo";
-import type { OrderBook, VenueFeed } from "./types";
+import type { MarketSnapshot, OrderBook, VenueFeed } from "./types";
 import type { AdapterId } from "./venues";
 
 const TTL_MS = 30_000;
@@ -18,13 +18,24 @@ async function memo<T>(key: string, ttl: number, fn: () => Promise<T>): Promise<
   return value;
 }
 
+/** One row per symbol per venue: a venue can list the same base twice (quote variants, relistings). Keep the most liquid. */
+export function dedupeMarkets(markets: MarketSnapshot[]): MarketSnapshot[] {
+  const best = new Map<string, MarketSnapshot>();
+  const weight = (m: MarketSnapshot) => (Number.isFinite(m.volume24hUsd) ? m.volume24hUsd! : 0) + (Number.isFinite(m.openInterestUsd) ? m.openInterestUsd! * 1e-3 : 0);
+  for (const m of markets) {
+    const prev = best.get(m.symbol);
+    if (!prev || weight(m) > weight(prev)) best.set(m.symbol, m);
+  }
+  return [...best.values()];
+}
+
 export async function loadFeeds(live: boolean, venues: AdapterId[] = DEMO_VENUES): Promise<VenueFeed[]> {
   return Promise.all(
     venues.map(async (venue): Promise<VenueFeed> => {
       if (!live) return { venue, source: "demo", markets: demoMarkets(venue) };
       try {
         const markets = await memo(`m:${venue}`, TTL_MS, () => ADAPTERS[venue].fetchMarkets());
-        const clean = markets.filter((m) => Number.isFinite(m.markPx) && Number.isFinite(m.fundingHourly));
+        const clean = dedupeMarkets(markets.filter((m) => Number.isFinite(m.markPx) && m.markPx > 0 && Number.isFinite(m.fundingHourly)));
         if (!clean.length) throw new Error("no usable markets returned");
         return { venue, source: "live", markets: clean };
       } catch (e) {
